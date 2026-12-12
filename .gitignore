@@ -1,0 +1,15 @@
+# Roblox Studio build & lock files
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+
+# macOS system files
+.DS_Store
+
+# Wally packages (if added later)
+Packages/
+ServerPackages/
+DevPackages/

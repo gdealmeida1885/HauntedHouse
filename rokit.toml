@@ -1,0 +1,5 @@
+# Rokit toolchain manifest — pins exact tool versions for everyone on the project.
+# Run `rokit install` to install all tools listed below.
+
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
