@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 
 local ATTR = Constants.Attributes
+local NAMES = Constants.Names
 
 local LEVEL_COLORS: { Color3 } = {
 	Color3.fromRGB(90, 220, 120), -- 1 weak
@@ -22,7 +23,10 @@ local LEVEL_COLORS: { Color3 } = {
 local RadarController = {}
 
 local player: Player
+local matchState: Folder
 local widget: Frame
+local relicTracker: Frame
+local relicArrow: TextLabel
 local bars: { Frame } = {}
 local beepDot: Frame
 local pulse = 0
@@ -83,6 +87,52 @@ local function buildGui()
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(1, 0)
 	corner.Parent = beepDot
+
+	-- Act 2+ Relic tracker: arrow rotated toward RelicPosition relative to the camera.
+	relicTracker = Instance.new("Frame")
+	relicTracker.Name = "RelicTracker"
+	relicTracker.Size = UDim2.fromOffset(132, 58)
+	relicTracker.Position = UDim2.fromOffset(0, 66)
+	relicTracker.BackgroundColor3 = Color3.fromRGB(12, 12, 16)
+	relicTracker.BackgroundTransparency = 0.25
+	relicTracker.BorderSizePixel = 0
+	relicTracker.Visible = false
+	relicTracker.Parent = widget
+	relicArrow = Instance.new("TextLabel")
+	relicArrow.Size = UDim2.fromOffset(36, 36)
+	relicArrow.Position = UDim2.fromOffset(48, 2)
+	relicArrow.BackgroundTransparency = 1
+	relicArrow.TextColor3 = Color3.fromRGB(200, 120, 255)
+	relicArrow.Font = Enum.Font.GothamBold
+	relicArrow.TextSize = 30
+	relicArrow.Text = "▲"
+	relicArrow.Parent = relicTracker
+	local arrowLabel = Instance.new("TextLabel")
+	arrowLabel.Size = UDim2.fromOffset(132, 16)
+	arrowLabel.Position = UDim2.fromOffset(0, 40)
+	arrowLabel.BackgroundTransparency = 1
+	arrowLabel.TextColor3 = Color3.fromRGB(200, 120, 255)
+	arrowLabel.Font = Enum.Font.GothamBold
+	arrowLabel.TextSize = 12
+	arrowLabel.Text = "Relíquia"
+	arrowLabel.Parent = relicTracker
+end
+
+local function updateRelicArrow()
+	local relicPosition = matchState:GetAttribute(ATTR.RelicPosition)
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart")
+	local camera = workspace.CurrentCamera
+	if matchState:GetAttribute(ATTR.RelicUnlocked) ~= true or typeof(relicPosition) ~= "Vector3" or not hrp or not hrp:IsA("BasePart") or not camera then
+		relicTracker.Visible = false
+		return
+	end
+	relicTracker.Visible = true
+	local look = camera.CFrame.LookVector
+	local to = relicPosition - hrp.Position
+	-- Signed XZ angle from camera forward to the relic direction (clockwise = right).
+	local angle = math.atan2(look.X * to.Z - look.Z * to.X, look.X * to.X + look.Z * to.Z)
+	relicArrow.Rotation = math.deg(angle)
 end
 
 local function update(dt: number)
@@ -93,6 +143,7 @@ local function update(dt: number)
 	if not visible then
 		return
 	end
+	updateRelicArrow()
 
 	local level = getNumber(player, ATTR.RadarLevel, 0)
 	local color = LEVEL_COLORS[level] or Color3.fromRGB(50, 50, 60)
@@ -114,6 +165,7 @@ end
 
 function RadarController.Init()
 	player = Players.LocalPlayer
+	matchState = ReplicatedStorage:WaitForChild(NAMES.MatchState) :: Folder
 	buildGui()
 end
 

@@ -20,6 +20,7 @@ local WeaponController = require(Controllers:WaitForChild("WeaponController"))
 local PoltergeistController = require(Controllers:WaitForChild("PoltergeistController"))
 local VfxAudioController = require(Controllers:WaitForChild("VfxAudioController"))
 local SpectatorController = require(Controllers:WaitForChild("SpectatorController"))
+local MinigameController = require(Controllers:WaitForChild("MinigameController"))
 
 local controllers = {
 	HudController,
@@ -28,6 +29,7 @@ local controllers = {
 	PoltergeistController,
 	VfxAudioController,
 	SpectatorController,
+	MinigameController,
 }
 for _, controller in controllers do
 	controller.Init()

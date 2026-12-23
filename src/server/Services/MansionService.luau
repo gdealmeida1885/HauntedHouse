@@ -186,8 +186,9 @@ local function buildDoorway(parent: Instance, pos: Types.GridPos, dir: Types.Gri
 		door.Transparency = 0.35
 		CollectionService:AddTag(door, TAGS.RelicSealDoor)
 	else
-		-- Common doors start open/passable (Porta Selada is M3).
+		-- Common doors start open/passable (and non-queryable so weapon beams pass through).
 		door.CanCollide = false
+		door.CanQuery = false
 		door.Transparency = 0.8
 		CollectionService:AddTag(door, TAGS.SealableDoor)
 	end
@@ -620,6 +621,24 @@ end
 function MansionService.IsPositionInDarkRoom(position: Vector3): boolean
 	local room = MansionService.GetRoomAtPosition(position)
 	return room ~= nil and room:GetAttribute(ATTR.IsDark) == true
+end
+
+-- Act 2: open the relic seal (passable + beam passes through) and arm the Relic for damage.
+function MansionService.UnlockRelicDoor()
+	for _, door in CollectionService:GetTagged(TAGS.RelicSealDoor) do
+		if door:IsA("BasePart") then
+			door.CanCollide = false
+			door.CanQuery = false -- otherwise the open seal still blocks WeaponService raycasts
+			door.Transparency = 0.85
+			door:SetAttribute(ATTR.IsSealed, false)
+		end
+	end
+	for _, relic in CollectionService:GetTagged(TAGS.CursedRelic) do
+		if relic:IsA("BasePart") then
+			relic.CanQuery = true
+			relic:SetAttribute(ATTR.IsUnlocked, true)
+		end
+	end
 end
 
 -- DevMode-only assert-based self-check of the layout generator (20 seeds).

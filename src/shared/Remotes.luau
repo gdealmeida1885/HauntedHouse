@@ -13,10 +13,12 @@ local REMOTE_NAMES: { [string]: string } = {
 	HumanScared = "HumanScared",
 	BeamVisualUpdate = "BeamVisualUpdate",
 	PoltergeistAlert = "PoltergeistAlert",
+	MinigameOpened = "MinigameOpened",
 
 	-- Client -> Server
 	WeaponFireState = "WeaponFireState",
 	ActivateTrap = "ActivateTrap",
+	MinigameAction = "MinigameAction",
 }
 
 local Remotes = {}

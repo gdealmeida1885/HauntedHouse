@@ -126,6 +126,7 @@ local function executeTrap(player: Player, instance: Instance, trapType: string,
 		instance:SetAttribute(ATTR.SealEnd, now + config.Duration)
 		local door = instance :: BasePart
 		door.CanCollide = true
+		door.CanQuery = true -- weapon raycasts must hit the sealed door to break it
 		door.Transparency = 0.25
 		applyFearInRadius(config.BaseFear, position, config.Radius)
 	elseif trapType == "PowerOutage" then
@@ -242,6 +243,7 @@ local function tick()
 				door:SetAttribute(ATTR.SealEnd, 0)
 				local part = door :: BasePart
 				part.CanCollide = false
+				part.CanQuery = false
 				part.Transparency = 0.8
 			end
 		end
@@ -307,6 +309,7 @@ function TrapService.BreakDoorSeal(door: BasePart)
 	door:SetAttribute(ATTR.IsSealed, false)
 	door:SetAttribute(ATTR.SealEnd, 0)
 	door.CanCollide = false
+	door.CanQuery = false
 	door.Transparency = 0.8
 end
 

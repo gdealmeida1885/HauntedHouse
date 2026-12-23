@@ -17,6 +17,11 @@ local ATTR = Constants.Attributes
 local SEND_INTERVAL = 0.1
 
 local BEAM_COLOR = Color3.fromRGB(255, 170, 60)
+local TARGET_COLORS: { [string]: Color3 } = {
+	Poltergeist = Color3.fromRGB(90, 230, 255),
+	SealedDoor = Color3.fromRGB(90, 230, 255),
+	Relic = Color3.fromRGB(200, 120, 255),
+}
 
 local WeaponController = {}
 
@@ -69,7 +74,7 @@ local function updateMobileButton()
 	end
 end
 
-local function renderBeam(shooterUserId: number, active: boolean, hitPosition: Vector3?)
+local function renderBeam(shooterUserId: number, active: boolean, hitPosition: Vector3?, targetType: string)
 	if not active then
 		local existing = beams[shooterUserId]
 		if existing then
@@ -110,10 +115,10 @@ local function renderBeam(shooterUserId: number, active: boolean, hitPosition: V
 		beam.CanQuery = false
 		beam.CanTouch = false
 		beam.Material = Enum.Material.Neon
-		beam.Color = BEAM_COLOR
 		beam.Parent = workspace
 		beams[shooterUserId] = beam
 	end
+	beam.Color = TARGET_COLORS[targetType] or BEAM_COLOR
 	beam.Size = Vector3.new(0.2, 0.2, distance)
 	beam.CFrame = CFrame.lookAt(origin + direction / 2, hitPosition)
 end
@@ -185,7 +190,13 @@ function WeaponController.Start()
 		end
 		local active = (payload :: { active: unknown }).active == true
 		local hitPosition = (payload :: { hitPosition: unknown }).hitPosition
-		renderBeam(shooterUserId, active, if typeof(hitPosition) == "Vector3" then hitPosition else nil)
+		local targetType = (payload :: { targetType: unknown }).targetType
+		renderBeam(
+			shooterUserId,
+			active,
+			if typeof(hitPosition) == "Vector3" then hitPosition else nil,
+			if typeof(targetType) == "string" then targetType else "None"
+		)
 	end)
 
 	Players.PlayerRemoving:Connect(function(left: Player)

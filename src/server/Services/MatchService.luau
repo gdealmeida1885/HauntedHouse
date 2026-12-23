@@ -26,6 +26,7 @@ local currentPhase: Types.MatchPhase = "Lobby"
 local currentAct = 1
 local roundRoles: { [Player]: Types.PlayerRole } = {}
 local roundContext: { winner: string?, reason: string } = { winner = nil, reason = "" }
+local currentRelicPosition: Vector3? = nil
 local poltergeistWeights: { [number]: number } = {}
 local roundResetCallbacks: { () -> () } = {}
 
@@ -167,6 +168,8 @@ local function runRound()
 	setState(ATTR.StationsRequired, GameConfig.Match.RequiredStations)
 	setState(ATTR.RelicIntegrity, GameConfig.Relic.MaxIntegrity)
 	setState(ATTR.RelicUnlocked, false)
+	matchState:SetAttribute(ATTR.RelicPosition, nil) -- never leak the Relic in Act 1
+	currentRelicPosition = buildResult.RelicPosition
 	setState(ATTR.Winner, "")
 	roundRoles = selectRoles(Players:GetPlayers())
 	roundContext = { winner = nil, reason = "" } -- reset before Intro so disconnects can end it
@@ -211,6 +214,9 @@ local function runRound()
 	end
 	setState(ATTR.Winner, "")
 	setState(ATTR.Seed, 0)
+	setState(ATTR.RelicUnlocked, false)
+	matchState:SetAttribute(ATTR.RelicPosition, nil)
+	currentRelicPosition = nil
 	roundRoles = {}
 end
 
@@ -310,6 +316,36 @@ function MatchService.OnHumanStateChanged()
 	end
 	if activeHumans == 0 then
 		roundContext = { winner = "Poltergeist", reason = "All humans have been scared away!" }
+	end
+end
+
+-- Called by MinigameService after each station completes; opens Act 2 at 3/3.
+function MatchService.OnStationCompleted(completedCount: number)
+	if currentPhase ~= "Playing" then
+		return
+	end
+	setState(ATTR.StationsCompleted, completedCount)
+	if completedCount >= GameConfig.Match.RequiredStations and matchState:GetAttribute(ATTR.RelicUnlocked) ~= true then
+		setState(ATTR.RelicUnlocked, true)
+		matchState:SetAttribute(ATTR.RelicPosition, currentRelicPosition)
+		MansionService.UnlockRelicDoor()
+		setAct(2)
+		broadcast("Act2", "Ato 2: O selo da Relíquia Amaldiçoada foi quebrado! Siga o Radar!")
+	end
+end
+
+-- Called by WeaponService every tick the Relic takes damage; first hit starts Act 3.
+function MatchService.OnRelicDamaged(newIntegrity: number)
+	if currentPhase ~= "Playing" then
+		return
+	end
+	setState(ATTR.RelicIntegrity, newIntegrity)
+	if currentAct < 3 then
+		setAct(3)
+		broadcast("Act3", "Ato 3: Clímax! A Relíquia Amaldiçoada está sob ataque!")
+	end
+	if newIntegrity <= 0 and roundContext.winner == nil then
+		roundContext = { winner = "Humans", reason = "A Relíquia Amaldiçoada foi destruída! Os Removedores de Pragas venceram!" }
 	end
 end
 

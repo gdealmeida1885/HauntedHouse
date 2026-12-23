@@ -1,7 +1,8 @@
 --!strict
 
 -- Server-authoritative Non-Lethal Weapon: heat/overheat, raycast, Poltergeist stun
--- charge and SealedDoor break (specs/Mechanics.md §3.2). Runs a 0.1s (10 Hz) loop.
+-- charge, SealedDoor break and Cursed Relic damage (specs/Mechanics.md §3.2, §7).
+-- Runs a 0.1s (10 Hz) loop.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,9 +30,50 @@ local weaponHeat: { [Player]: number } = {}
 local overheatUntil: { [Player]: number } = {}
 local stunCharge = 0
 local doorBreak: { [BasePart]: number } = {}
+local relicIntegrity = GameConfig.Relic.MaxIntegrity
+local lastRelicAlertTime = 0
+local lastRelicThreshold = GameConfig.Relic.MaxIntegrity
 
 local weaponFireState: RemoteEvent
 local beamVisualUpdate: RemoteEvent
+local poltergeistAlert: RemoteEvent
+
+-- Pure: Relic damage per second for N simultaneous attackers (capped at the last rate).
+local function relicDamageRate(attackers: number): number
+	local rates = GameConfig.Relic.DamageRateByAttackers
+	return rates[math.min(attackers, #rates)]
+end
+
+-- Brief ectoplasmic sparks on the Relic (replicates to everyone).
+local function pulseRelic(relic: BasePart)
+	local sparkles = Instance.new("Sparkles")
+	sparkles.SparkleColor = Color3.fromRGB(140, 255, 160)
+	sparkles.Parent = relic
+	task.delay(1, function()
+		sparkles:Destroy()
+	end)
+end
+
+local function damageRelic(relic: BasePart, attackers: number, now: number, dt: number, poltergeist: Player?)
+	relicIntegrity = math.max(0, relicIntegrity - relicDamageRate(attackers) * dt)
+	relic:SetAttribute(ATTR.Integrity, relicIntegrity)
+	MatchService.OnRelicDamaged(relicIntegrity)
+
+	if poltergeist and now - lastRelicAlertTime >= GameConfig.Relic.AlertThrottleSeconds then
+		lastRelicAlertTime = now
+		poltergeistAlert:FireClient(poltergeist, { position = relic.Position, reason = "RelicUnderAttack" })
+	end
+	while lastRelicThreshold > 25 and relicIntegrity <= lastRelicThreshold - 25 do
+		lastRelicThreshold -= 25 -- 75, 50, 25 milestones
+		pulseRelic(relic)
+	end
+	if relicIntegrity <= 0 then
+		-- shortcut: greybox "explosion" just hides the Relic, upgrade to a smoke VFX with real assets.
+		relic.Transparency = 1
+		relic.CanCollide = false
+		relic.CanQuery = false
+	end
+end
 
 local function getBeamOrigin(character: Model?): Vector3?
 	local head = character and character:FindFirstChild("Head")
@@ -160,6 +202,8 @@ local function tick()
 
 	local excludeList = buildExcludeList(poltergeist)
 	local hitPoltergeistThisTick = false
+	local relicAttackers = 0
+	local relicHit: BasePart? = nil
 
 	for _, player in Players:GetPlayers() do
 		if player:GetAttribute(ATTR.Role) ~= "Human" or player:GetAttribute(ATTR.PlayerState) ~= "Active" then
@@ -199,6 +243,14 @@ local function tick()
 					doorBreak[door] = nil
 					TrapService.BreakDoorSeal(door)
 				end
+			elseif result.Instance:IsA("BasePart")
+				and CollectionService:HasTag(result.Instance, TAGS.CursedRelic)
+				and result.Instance:GetAttribute(ATTR.IsUnlocked) == true
+				and (hitPosition - origin).Magnitude <= GameConfig.Relic.DamageRange
+			then
+				targetType = "Relic"
+				relicAttackers += 1
+				relicHit = result.Instance :: BasePart
 			end
 		end
 
@@ -210,6 +262,10 @@ local function tick()
 		if door.Parent == nil or door:GetAttribute(ATTR.IsSealed) ~= true then
 			doorBreak[door] = nil
 		end
+	end
+
+	if relicHit and relicIntegrity > 0 then
+		damageRelic(relicHit, relicAttackers, now, dt, poltergeist)
 	end
 
 	if not hitPoltergeistThisTick then
@@ -226,6 +282,7 @@ local WeaponService = {}
 function WeaponService.Init()
 	weaponFireState = Remotes.Get("WeaponFireState")
 	beamVisualUpdate = Remotes.Get("BeamVisualUpdate")
+	poltergeistAlert = Remotes.Get("PoltergeistAlert")
 	weaponFireState.OnServerEvent:Connect(onWeaponFireState)
 	Players.PlayerRemoving:Connect(function(player)
 		if firing[player] then
@@ -257,9 +314,30 @@ function WeaponService.ResetRound()
 	overheatUntil = {}
 	stunCharge = 0
 	doorBreak = {}
+	relicIntegrity = GameConfig.Relic.MaxIntegrity
+	lastRelicAlertTime = 0
+	lastRelicThreshold = GameConfig.Relic.MaxIntegrity
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute(ATTR.WeaponHeat, 0)
 		player:SetAttribute(ATTR.WeaponOverheated, false)
+	end
+end
+
+-- DevMode-only assert self-check of the Relic damage rate table.
+function WeaponService.RunSelfCheck()
+	if not GameConfig.DevMode.Enabled then
+		return
+	end
+	local ok, err = pcall(function()
+		assert(relicDamageRate(1) == 5.5, "1 attacker")
+		assert(relicDamageRate(2) == 10.0, "2 attackers")
+		assert(relicDamageRate(3) == 14.5, "3 attackers")
+		assert(relicDamageRate(4) == 14.5, "4 attackers capped")
+	end)
+	if ok then
+		print("[WeaponService] Relic self-check passed.")
+	else
+		warn("[WeaponService] Relic self-check FAILED: " .. tostring(err))
 	end
 end
 

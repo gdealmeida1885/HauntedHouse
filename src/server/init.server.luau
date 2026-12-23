@@ -21,6 +21,7 @@ local PoltergeistService = require(Services:WaitForChild("PoltergeistService"))
 local TrapService = require(Services:WaitForChild("TrapService"))
 local WeaponService = require(Services:WaitForChild("WeaponService"))
 local MatchService = require(Services:WaitForChild("MatchService"))
+local MinigameService = require(Services:WaitForChild("MinigameService"))
 
 -- Collision groups + matrix (specs/MansionGeneration.md §6).
 local function setupCollisionGroups()
@@ -58,7 +59,7 @@ end
 setupCollisionGroups()
 Remotes.InitServer()
 
-local services = { MansionService, RoleService, FearService, PoltergeistService, TrapService, WeaponService, MatchService }
+local services = { MansionService, RoleService, FearService, PoltergeistService, TrapService, WeaponService, MinigameService, MatchService }
 for _, service in services do
 	service.Init()
 end
@@ -70,11 +71,14 @@ MatchService.RegisterRoundReset(function()
 	PoltergeistService.ResetRound()
 	TrapService.ResetRound()
 	WeaponService.ResetRound()
+	MinigameService.ResetRound()
 end)
 
 -- DevMode-only assert self-checks.
 MansionService.RunSelfCheck() -- layout generator (20 seeds)
 FearService.RunSelfCheck() -- fear formula + radar tiers
+MinigameService.RunSelfCheck() -- station step/progress rules
+WeaponService.RunSelfCheck() -- relic damage rates
 
 for _, service in services do
 	service.Start()

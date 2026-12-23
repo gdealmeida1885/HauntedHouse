@@ -87,10 +87,22 @@ local GameConfig = {
 		PostStunImmunitySeconds = 1.5,
 	}),
 
-	-- Minimal Relic values needed by M1/M2 (RelicIntegrity attribute + CursedRelic tag).
-	-- M4 will extend this with destruction rates (specs/Mechanics.md §7).
+	-- specs/Mechanics.md §7
 	Relic = table.freeze({
 		MaxIntegrity = 100,
+		DamageRange = 24, -- studs
+		DamageRateByAttackers = table.freeze({ 5.5, 10.0, 14.5 }), -- pts/s for 1, 2, 3 humans
+		AlertThrottleSeconds = 2.0,
+	}),
+
+	-- specs/Mechanics.md §6, specs/Architecture.md §5
+	Minigame = table.freeze({
+		MaxInteractDistance = 12, -- studs
+		MinStepInterval = 0.25, -- anti-cheat seconds between steps
+		BreakerSteps = 3,
+		RadioSteps = 4,
+		RadioHoldSeconds = 3.5, -- total in-band time across the 4 steps
+		PortraitSteps = 3,
 	}),
 
 	DevMode = table.freeze({

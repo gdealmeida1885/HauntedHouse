@@ -57,6 +57,8 @@ local isolationLabel: TextLabel
 local overheatLabel: TextLabel
 local exposureLabel: TextLabel
 local faintOverlay: Frame
+local relicBar: Frame
+local relicFill: Frame
 local faintTimerLabel: TextLabel
 
 local function formatTime(seconds: number): string
@@ -136,6 +138,15 @@ local function buildGui(): ScreenGui
 
 	roleBadge = makeTopLabel("Role", UDim2.fromScale(0.68, 0), UDim2.fromScale(0.32, 1))
 	roleBadge.TextXAlignment = Enum.TextXAlignment.Right
+
+	-- Relic integrity bar (Act 2+), just below the TopBar.
+	relicBar = makeBar(screen, "RelicBar", Color3.fromRGB(200, 120, 255), UDim2.new(0.5, -150, 0, 40), UDim2.fromOffset(300, 14))
+	relicFill = relicBar:FindFirstChild("Fill") :: Frame
+	relicBar.Visible = false
+	local relicLabel = makePanelLabel(relicBar, "Label", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), "Relíquia Amaldiçoada")
+	relicLabel.TextXAlignment = Enum.TextXAlignment.Center
+	relicLabel.TextSize = 12
+	relicLabel.ZIndex = 2
 
 	banner = Instance.new("TextLabel")
 	banner.Name = "Banner"
@@ -246,6 +257,10 @@ local function updateStatus()
 	phaseLabel.Text = string.format("%s · Act %d", phase, act)
 	timerLabel.Text = formatTime(time)
 	stationsLabel.Text = string.format("%d/%d", done, required)
+
+	relicBar.Visible = phase == "Playing" and matchState:GetAttribute(ATTR.RelicUnlocked) == true
+	local integrity = getNumber(matchState, ATTR.RelicIntegrity, GameConfig.Relic.MaxIntegrity)
+	relicFill.Size = UDim2.fromScale(math.clamp(integrity / GameConfig.Relic.MaxIntegrity, 0, 1), 1)
 
 	if seedLabel then
 		local seed = getNumber(matchState, ATTR.Seed, 0)
@@ -359,7 +374,7 @@ function HudController.Init()
 end
 
 function HudController.Start()
-	local watched = { ATTR.Phase, ATTR.Act, ATTR.TimeRemaining, ATTR.StationsCompleted, ATTR.StationsRequired, ATTR.Seed }
+	local watched = { ATTR.Phase, ATTR.Act, ATTR.TimeRemaining, ATTR.StationsCompleted, ATTR.StationsRequired, ATTR.Seed, ATTR.RelicUnlocked, ATTR.RelicIntegrity }
 	for _, name in watched do
 		matchState:GetAttributeChangedSignal(name):Connect(updateStatus)
 	end

@@ -12,6 +12,12 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
+local ALERT_TEXT: { [string]: string } = {
+	MinigameFail = "FALHA NO MINIGAME!",
+	StationComplete = "ESTAÇÃO CONCLUÍDA!",
+	RelicUnderAttack = "RELÍQUIA SOB ATAQUE!",
+}
+
 local VfxAudioController = {}
 
 local player: Player
@@ -140,9 +146,39 @@ local function onPoltergeistAlert(payload: unknown)
 		return
 	end
 	local position = (payload :: { position: unknown }).position
-	if typeof(position) == "Vector3" then
-		createFlash(position, Color3.fromRGB(255, 100, 100), 10, 0.6)
+	local reason = (payload :: { reason: unknown }).reason
+	if typeof(position) ~= "Vector3" then
+		return
 	end
+	createFlash(position, Color3.fromRGB(255, 100, 100), 10, 0.6)
+
+	-- 3s through-walls ping anchored to an invisible part at the alert position.
+	local anchor = Instance.new("Part")
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one
+	anchor.Position = position
+	anchor.Parent = workspace
+	local billboard = Instance.new("BillboardGui")
+	billboard.AlwaysOnTop = true
+	billboard.Size = UDim2.fromOffset(180, 50)
+	billboard.StudsOffset = Vector3.new(0, 4, 0)
+	billboard.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextColor3 = Color3.fromRGB(255, 90, 90)
+	label.TextStrokeTransparency = 0
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Text = "! " .. (if typeof(reason) == "string" then ALERT_TEXT[reason] or "" else "")
+	label.Parent = billboard
+	task.delay(3, function()
+		anchor:Destroy()
+	end)
 end
 
 function VfxAudioController.Init()

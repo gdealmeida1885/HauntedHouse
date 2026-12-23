@@ -32,6 +32,7 @@ local Attributes = table.freeze({
 	StationsRequired = "StationsRequired",
 	RelicIntegrity = "RelicIntegrity",
 	RelicUnlocked = "RelicUnlocked",
+	RelicPosition = "RelicPosition", -- set only once RelicUnlocked == true
 	Winner = "Winner",
 	Seed = "Seed",
 
@@ -71,6 +72,7 @@ local Attributes = table.freeze({
 	StationId = "StationId",
 	MinigameType = "MinigameType",
 	Completed = "Completed",
+	StationProgress = "StationProgress",
 
 	-- CursedRelic
 	Integrity = "Integrity",
